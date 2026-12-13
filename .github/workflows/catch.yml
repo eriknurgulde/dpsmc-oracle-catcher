@@ -1,0 +1,45 @@
+name: catch-oracle-server
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: catch
+  cancel-in-progress: false
+permissions:
+  contents: read
+  issues: write
+  actions: write
+jobs:
+  catch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet oci
+      - name: Oracle credentials
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          printf '%s\nkey_file=%s\n' "$OCI_CONFIG" "$HOME/.oci/key.pem" > ~/.oci/config
+          chmod 600 ~/.oci/key.pem ~/.oci/config
+      - id: run
+        env:
+          MAX_RUNTIME: "780"
+        run: python oracle_retry.py
+      - name: Tell the owner
+        if: steps.run.outputs.result == 'created'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Oracle server created!" --body "The free DPSMC server is now in your Oracle account (Stockholm). Open a Claude session in Documents\\DPSMC to set it up."
+      - name: Stop future runs
+        if: steps.run.outputs.result == 'created' || steps.run.outputs.result == 'exists'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable catch.yml --repo "$GITHUB_REPOSITORY"
