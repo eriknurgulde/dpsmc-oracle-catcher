@@ -11,7 +11,7 @@ HERE = pathlib.Path(__file__).parent
 SSH_PUB = (HERE / "keys" / "dpsmc.pub").read_text().strip()
 NAME = "dpsmc"
 SHAPES = [(2, 12), (1, 6)]   # try the full free size first, then the smaller one
-WAIT = 60                    # seconds between rounds
+WAIT = 120                   # seconds between requests (Oracle allows about one launch request per 2 min)
 MAX_RUNTIME = int(os.environ.get("MAX_RUNTIME", "0"))  # GitHub Actions: stop after this many seconds (0 = never)
 CI = bool(os.environ.get("GITHUB_ACTIONS"))
 START = time.time()
@@ -117,10 +117,11 @@ def main():
         image = find_image()
         ads = [a.name for a in idn.list_availability_domains(tenancy).data]
         n = 0
+        k = 0   # which size to ask for; only moves on after Oracle really answered
         while not inst:
             n += 1
             for ad in ads:
-                for ocpu, mem in [SHAPES[(n - 1) % len(SHAPES)]]:  # one request per round, alternating sizes
+                for ocpu, mem in [SHAPES[k % len(SHAPES)]]:  # one request per round, alternating sizes
                     try:
                         inst = comp.launch_instance(oci.core.models.LaunchInstanceDetails(
                             compartment_id=tenancy, availability_domain=ad, display_name=NAME,
@@ -137,9 +138,9 @@ def main():
                     except oci.exceptions.ServiceError as e:
                         if e.status == 429:
                             log("Oracle says too many requests; slowing down")
-                            time.sleep(WAIT * 2)
                         elif "capacity" in (e.message or "").lower():
                             log(f"Try {n}: no capacity for {ocpu} OCPU / {mem} GB")
+                            k += 1
                         else:
                             log(f"Try {n}: error {e.status} {e.code}: {e.message}")
                             if e.status in (400, 401, 404):
