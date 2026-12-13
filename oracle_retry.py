@@ -120,7 +120,7 @@ def main():
         while not inst:
             n += 1
             for ad in ads:
-                for ocpu, mem in SHAPES:
+                for ocpu, mem in [SHAPES[(n - 1) % len(SHAPES)]]:  # one request per round, alternating sizes
                     try:
                         inst = comp.launch_instance(oci.core.models.LaunchInstanceDetails(
                             compartment_id=tenancy, availability_domain=ad, display_name=NAME,
