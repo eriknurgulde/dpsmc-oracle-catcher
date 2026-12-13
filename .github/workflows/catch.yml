@@ -43,3 +43,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable catch.yml --repo "$GITHUB_REPOSITORY"
+      - name: Start the next run right away
+        if: steps.run.outputs.result == 'waiting'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run catch.yml --repo "$GITHUB_REPOSITORY"
+      - name: Second alert (GitHub emails about this red run)
+        if: steps.run.outputs.result == 'created'
+        run: |
+          echo "::error::SERVER CAUGHT! The DPSMC server is in your Oracle account."
+          exit 1
