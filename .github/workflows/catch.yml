@@ -4,7 +4,7 @@ on:
     - cron: "*/15 * * * *"
   workflow_dispatch:
 concurrency:
-  group: catch-probe
+  group: catch
   cancel-in-progress: false
 permissions:
   contents: read
@@ -31,5 +31,25 @@ jobs:
           chmod 600 ~/.oci/key.pem ~/.oci/config
       - id: run
         env:
-          MAX_RUNTIME: "70"
+          MAX_RUNTIME: "780"
         run: python oracle_retry.py
+      - name: Tell the owner
+        if: steps.run.outputs.result == 'created'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "$GITHUB_REPOSITORY" --title "Oracle server created!" --body "The free DPSMC server is now in your Oracle account (Stockholm). Open a Claude session in Documents\\DPSMC to set it up."
+      - name: Stop future runs
+        if: steps.run.outputs.result == 'created' || steps.run.outputs.result == 'exists'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable catch.yml --repo "$GITHUB_REPOSITORY"
+      - name: Start the next run right away
+        if: steps.run.outputs.result == 'waiting'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run catch.yml --repo "$GITHUB_REPOSITORY"
+      - name: Second alert (GitHub emails about this red run)
+        if: steps.run.outputs.result == 'created'
+        run: |
+          echo "::error::SERVER CAUGHT! The DPSMC server is in your Oracle account."
+          exit 1
