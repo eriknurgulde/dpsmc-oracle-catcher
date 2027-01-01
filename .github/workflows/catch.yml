@@ -29,4 +29,7 @@ jobs:
           printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
           printf '%s\nkey_file=%s\n' "$OCI_CONFIG" "$HOME/.oci/key.pem" > ~/.oci/config
           chmod 600 ~/.oci/key.pem ~/.oci/config
-      - run: python probe.py
+      - id: run
+        env:
+          MAX_RUNTIME: "70"
+        run: python oracle_retry.py
